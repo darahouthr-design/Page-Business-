@@ -1245,7 +1245,7 @@ export async function syncMissedSlaAlertsBatch(
   }
 
   const nowIso = new Date().toISOString().slice(0, SCHEMA_LIMITS.LAST_SYNCED_MAX);
-  const WRITE_CHUNK = 100;
+  const WRITE_CHUNK = 5;
   let saved = 0;
 
   for (let i = 0; i < validCandidates.length; i += WRITE_CHUNK) {
@@ -1301,7 +1301,9 @@ export async function syncMissedSlaAlertsBatch(
         batch.set(docRef, {
           ownerId: uid,
           pageId: it.pageId,
-          fbPageId: sanitizeText(it.fbPageId || '', SCHEMA_LIMITS.FB_PAGE_ID_MAX),
+          fbPageId: (it.fbPageId || '')
+            .replace(/[^a-zA-Z0-9_-]/g, '')
+            .slice(0, SCHEMA_LIMITS.FB_PAGE_ID_MAX),
           pageName,
           interactionId: it.id,
           interactionType: it.interactionType === 'chat' ? 'chat' : 'comment',

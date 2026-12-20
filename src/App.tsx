@@ -513,6 +513,11 @@ function WorkspaceShell() {
         await syncMissedSlaAlertsBatch(uid, candidates, existingById);
       } catch (err) {
         console.error('Failed to sync missed SLA album:', err);
+        // Avoid retrying failing alert IDs every second until data changes
+        for (const c of candidates) {
+          missedAlertSigRef.current.delete(c.alertId);
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 30_000));
       } finally {
         missedAlertSyncingRef.current = false;
       }

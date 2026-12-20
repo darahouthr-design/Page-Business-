@@ -164,7 +164,13 @@ export function FacebookConnectPanel({
       popupRef.current = popup;
       stopPolling();
       pollTimerRef.current = window.setInterval(() => {
-        if (!popup.closed) return;
+        let isClosed = false;
+        try {
+          isClosed = popup.closed;
+        } catch {
+          return;
+        }
+        if (!isClosed) return;
         stopPolling();
         popupRef.current = null;
         setConnecting(false);
