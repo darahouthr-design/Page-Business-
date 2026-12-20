@@ -118,11 +118,11 @@ function computeAdaptiveLiveIntervalMs(
     // Webhooks push events in <1s; Graph fallback reconciliation stays light at 60s
     return 60_000;
   }
-  if (usagePct >= 80) return 45_000;
-  if (usagePct >= 60) return 20_000;
-  if (usagePct >= 40) return 12_000;
-  if (usagePct >= 20) return 7_000;
-  const pageScaled = Math.max(4_000, Math.min(12_000, Math.max(1, activePageCount) * 1_500));
+  if (usagePct >= 80) return 90_000;
+  if (usagePct >= 60) return 60_000;
+  if (usagePct >= 40) return 45_000;
+  if (usagePct >= 20) return 30_000;
+  const pageScaled = Math.max(20_000, Math.min(45_000, Math.max(1, activePageCount) * 10_000));
   return pageScaled;
 }
 

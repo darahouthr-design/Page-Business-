@@ -329,7 +329,7 @@ export function ConversationDetailModal({
 
     let cancelled = false;
     let timerId: number | null = null;
-    let currentIntervalMs = 6000;
+    let currentIntervalMs = 12000;
 
     const scheduleNext = (delayMs = currentIntervalMs) => {
       if (cancelled) return;
@@ -351,12 +351,12 @@ export function ConversationDetailModal({
           if (!cancelled) {
             setThread(detail);
             setThreadError(null);
-            currentIntervalMs = 6000;
+            currentIntervalMs = 12000;
           }
         } catch (err) {
           const msg = err instanceof Error ? err.message : '';
           if (/\(#(?:4|17|32|613|80001|80002|80006)\)|rate limit|request limit/i.test(msg)) {
-            currentIntervalMs = 30000;
+            currentIntervalMs = 45000;
           }
         }
       }

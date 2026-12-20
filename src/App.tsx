@@ -104,7 +104,7 @@ type ActiveTab =
   | 'pages';
 
 const AUTO_SYNC_TTL_MS = 15 * 60 * 1000;
-const LIVE_SYNC_INTERVAL_MS = 5000;
+const LIVE_SYNC_INTERVAL_MS = 20000;
 const LIVE_SYNC_STORAGE_KEY = 'pagepulse_live_sync_enabled';
 const NEW_CHAT_ALERT_WINDOW_MS = 15 * 60 * 1000;
 
