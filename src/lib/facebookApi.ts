@@ -47,6 +47,7 @@ export interface SyncedPageMetric {
   chatSynced?: boolean;
   commentSynced?: boolean;
   chatError?: string;
+  commentError?: string;
   partialChat?: boolean;
   partialComment?: boolean;
 }

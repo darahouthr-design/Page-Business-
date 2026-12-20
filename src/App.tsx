@@ -602,6 +602,8 @@ function WorkspaceShell() {
             let totalSavedInteractions = 0;
             let anyChatUnavailable = false;
             let firstChatError: string | undefined;
+            let anyCommentUnavailable = false;
+            let firstCommentError: string | undefined;
             const allErrors: Array<{ fbPageId: string; message: string }> = [];
             let latestSyncedAt = '';
 
@@ -622,6 +624,14 @@ function WorkspaceShell() {
                   firstChatError = resp.results.find(
                     (r) => r.chatSynced === false && r.chatError,
                   )?.chatError;
+                }
+              }
+              if (resp.results.some((r) => r.commentSynced === false)) {
+                anyCommentUnavailable = true;
+                if (!firstCommentError) {
+                  firstCommentError = resp.results.find(
+                    (r) => r.commentSynced === false && r.commentError,
+                  )?.commentError;
                 }
               }
 
@@ -731,6 +741,14 @@ function WorkspaceShell() {
               } else if (allErrors.length > 0) {
                 setSyncMessage(
                   `បានទាញទិន្នន័យជោគជ័យ (${totalResultCount} ថ្ងៃ · របាយការណ៍ថ្មី ${totalUpdatedCount} · ឈ្មោះអ្នកប្រើប្រាស់ថ្មី ${totalSavedInteractions}) ប៉ុន្តែមាន ${allErrors.length} Page មានបញ្ហា៖ ${allErrors[0].message}`,
+                );
+              } else if (anyChatUnavailable && anyCommentUnavailable) {
+                setSyncMessage(
+                  `មិនទាន់អាចទាញទាំង Chat និង Comment បានទេ${firstCommentError || firstChatError ? ` [${[firstCommentError, firstChatError].filter(Boolean).join(' · ')}]` : ''} — សូមពិនិត្យសិទ្ធិ pages_messaging និង pages_read_user_content នៅលើ Meta App។`,
+                );
+              } else if (anyCommentUnavailable) {
+                setSyncMessage(
+                  `បានទាញទិន្នន័យ Chat ពី Facebook ជោគជ័យ (${totalResultCount} ថ្ងៃ · របាយការណ៍ថ្មី ${totalUpdatedCount} · ឈ្មោះអ្នកប្រើប្រាស់ថ្មី ${totalSavedInteractions})។ ចំណាំ៖ មិនទាន់អាចទាញទិន្នន័យ Comment (pages_read_user_content / pages_read_engagement) បានទេ${firstCommentError ? ` [${firstCommentError}]` : ''} — សូមចុច «ផ្ដាច់ Facebook» រួចភ្ជាប់ម្ដងទៀត និងពិនិត្យសិទ្ធិក្នុង Meta App។`,
                 );
               } else if (anyChatUnavailable) {
                 setSyncMessage(

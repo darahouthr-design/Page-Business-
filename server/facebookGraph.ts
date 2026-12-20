@@ -511,6 +511,7 @@ export interface DailyPageMetricResult {
   chatSynced: boolean;
   commentSynced: boolean;
   chatError?: string;
+  commentError?: string;
   partialChat?: boolean;
   partialComment?: boolean;
 }
@@ -934,9 +935,10 @@ export async function fetchDailyPageMetrics(
   // 2. Fetch comments, nested replies, and commenter names across recent Page posts
   if (!rateLimited) {
     try {
-      const feedLimit = liveMode ? '10' : '25';
-      const buildFeedUrl = (fields: string) =>
-        `${GRAPH_BASE}/${encodeURIComponent(fbPageId)}/feed?${new URLSearchParams({
+      const feedLimit = liveMode ? '15' : '25';
+      const feedEndpoints = ['feed', 'published_posts', 'posts'] as const;
+      const buildFeedUrl = (endpoint: string, fields: string) =>
+        `${GRAPH_BASE}/${encodeURIComponent(fbPageId)}/${endpoint}?${new URLSearchParams({
           fields,
           limit: feedLimit,
           access_token: pageAccessToken,
@@ -946,13 +948,16 @@ export async function fetchDailyPageMetrics(
         ? [
             'id,created_time,permalink_url,comments.order(reverse_chronological).limit(30){id,created_time,from{id,name},message,attachment,permalink_url,comments.order(reverse_chronological).limit(12){id,created_time,from{id,name},message,attachment,permalink_url}}',
             'id,created_time,permalink_url,comments.order(reverse_chronological).limit(30){id,created_time,from{id,name},message,permalink_url,comments.order(reverse_chronological).limit(12){id,created_time,from{id,name},message,permalink_url}}',
+            'id,created_time,permalink_url,comments.limit(30){id,created_time,from{id,name},message,permalink_url}',
           ]
         : [
             'id,created_time,permalink_url,comments.order(reverse_chronological).limit(100){id,created_time,from{id,name},message,attachment,permalink_url,comments.order(reverse_chronological).limit(50){id,created_time,from{id,name},message,attachment,permalink_url}}',
             'id,created_time,permalink_url,comments.order(reverse_chronological).limit(100){id,created_time,from{id,name},message,permalink_url,comments.order(reverse_chronological).limit(50){id,created_time,from{id,name},message,permalink_url}}',
+            'id,created_time,permalink_url,comments.limit(100){id,created_time,from{id,name},message,permalink_url}',
           ];
+      let feedEndpointIndex = 0;
       let feedVariantIndex = 0;
-      let feedUrl: string | null = buildFeedUrl(feedFieldVariants[0]);
+      let feedUrl: string | null = buildFeedUrl(feedEndpoints[0], feedFieldVariants[0]);
 
     const recordComment = (
       comment: GraphCommentNode,
@@ -1098,13 +1103,38 @@ export async function fetchDailyPageMetrics(
             (errCode === 100 || /nonexisting field|unsupported|invalid parameter/i.test(errMsg));
           if (isFieldOrParamError && feedVariantIndex + 1 < feedFieldVariants.length) {
             feedVariantIndex += 1;
-            feedUrl = buildFeedUrl(feedFieldVariants[feedVariantIndex]);
+            feedUrl = buildFeedUrl(feedEndpoints[feedEndpointIndex], feedFieldVariants[feedVariantIndex]);
+            continue;
+          }
+          // Fall back from /feed -> /published_posts -> /posts on non-rate-limit errors
+          if (
+            !rateLimited &&
+            feedPages === 0 &&
+            feedEndpointIndex + 1 < feedEndpoints.length
+          ) {
+            feedEndpointIndex += 1;
+            feedVariantIndex = 0;
+            commentErrorMsg = errCode ? `(#${errCode}) ${errMsg}` : errMsg;
+            feedUrl = buildFeedUrl(feedEndpoints[feedEndpointIndex], feedFieldVariants[0]);
             continue;
           }
           throw new Error(errCode ? `(#${errCode}) ${errMsg}` : errMsg);
         }
 
-        for (const post of body.data ?? []) {
+        const postsList = body.data ?? [];
+        if (
+          !rateLimited &&
+          feedPages === 0 &&
+          postsList.length === 0 &&
+          feedEndpointIndex + 1 < feedEndpoints.length
+        ) {
+          feedEndpointIndex += 1;
+          feedVariantIndex = 0;
+          feedUrl = buildFeedUrl(feedEndpoints[feedEndpointIndex], feedFieldVariants[0]);
+          continue;
+        }
+
+        for (const post of postsList) {
           const postPermalink = sanitizePermalink(post.permalink_url);
           const firstPageComments = post.comments?.data ?? [];
           if (post.comments?.paging?.next && liveMode) {
@@ -1152,6 +1182,7 @@ export async function fetchDailyPageMetrics(
         }
         feedPages += 1;
       }
+      commentErrorMsg = null;
       commentSynced = true;
     } catch (err) {
       commentErrorMsg = err instanceof Error ? err.message : 'Feed comments unavailable';
@@ -1207,6 +1238,7 @@ export async function fetchDailyPageMetrics(
       ...(partialChat ? { partialChat: true } : {}),
       ...(partialComment ? { partialComment: true } : {}),
       ...(chatSynced ? {} : chatErrorMsg ? { chatError: chatErrorMsg } : {}),
+      ...(commentSynced ? {} : commentErrorMsg ? { commentError: commentErrorMsg } : {}),
     })),
     interactions: balancedInteractions.slice(0, 400),
     usagePct: maxUsagePct,
